@@ -5,6 +5,8 @@ spring:
     import: optional:file:.env[.properties]
 rag:
   docs:
-    source-path: ${DOCS_SOURCE_PATH:../../spring-boot-docs/src/docs/antora/modules}
-    code-path: ${DOCS_CODE_PATH:../../spring-boot-docs/src/main/java}
-    test-file: /spring-boot-docs/src/docs/antora/modules/how-to/pages/data-access.adoc
+    source-path: ${DOCS_SOURCE_PATH}/spring-boot-docs/src/docs/antora/modules
+    #source-path: ${DOCS_SOURCE_PATH:../spring-boot-docs/src/docs/antora/modules/}
+    code-path: ${DOCS_SOURCE_PATH}/spring-boot-docs/src/main/java
+    test-file: ${DOCS_SOURCE_PATH}/spring-boot-docs/src/docs/antora/modules/how-to/pages/data-access.adoc
+    modules:  how-to, reference

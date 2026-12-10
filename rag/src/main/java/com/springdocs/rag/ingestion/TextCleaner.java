@@ -20,6 +20,7 @@ public class TextCleaner {
     private static final Pattern XREF = Pattern.compile("xref:([^\\[\\s]+)\\[([^\\]]*)\\]");
 
     // {url-spring-data-site}[Spring Data project page]
+    private static final Pattern BARE_URL_ATTRIBUTE = Pattern.compile("\\{url-([a-z0-9-]+)\\}");
     // {code-spring-boot-jdbc-src}/autoconfigure/X.java[`X`]   (optionally prefixed with link:)
     private static final Pattern ATTRIBUTE_LINK = Pattern.compile("(?:link:)?\\{[a-z0-9-]+\\}[^\\[\\s]*\\[([^\\]]*)\\]");
 
@@ -41,6 +42,7 @@ public class TextCleaner {
         text = replaceJavadoc(text);
         text = replaceXref(text, anchorTitles);
         text = ATTRIBUTE_LINK.matcher(text).replaceAll(m -> Matcher.quoteReplacement(m.group(1)));
+        text = BARE_URL_ATTRIBUTE.matcher(text).replaceAll(m -> m.group(1).replace('-', ' '));   // NEW
         text = URL_LINK.matcher(text).replaceAll(m -> Matcher.quoteReplacement(m.group(1)));
         return text.strip();
     }

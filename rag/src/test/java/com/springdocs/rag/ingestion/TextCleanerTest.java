@@ -25,10 +25,10 @@ class TextCleanerTest {
                 .isEqualTo("define a @Bean of that type");
     }
 
-    // TODO (your turn): add tests for
-    //  1. xref with explicit text:      xref:reference:data/sql.adoc#data.sql.datasource[the DataSource section]
-    //  2. xref with empty [] and a title in the map
-    //  3. xref whose label contains a javadoc macro (the ORDER MATTERS case)
-    //  4. {url-spring-data-site}[Spring Data project page]
-    //  5. null input
+    @Test
+    void bareUrlAttributeBecomesWords() {
+        String raw = "See the appropriate reference documentation at {url-spring-data-site}.";
+        assertThat(cleaner.clean(raw, Map.of()))
+                .isEqualTo("See the appropriate reference documentation at spring data site.");
+    }
 }

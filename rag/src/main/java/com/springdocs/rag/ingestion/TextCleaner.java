@@ -71,14 +71,30 @@ public class TextCleaner {
             if (!label.isBlank()) {
                 return Matcher.quoteReplacement(label);
             }
+            // With "#": look up the section anchor. Without: it's a whole-page link like
+            // "reference:features/profiles.adoc", which the index also stores (module:pagePath -> page title)
             String anchor = target.contains("#") ? target.substring(target.indexOf('#') + 1) : target;
-            String title = anchorTitles.getOrDefault(anchor, humanize(anchor));
+            String title = anchorTitles.get(anchor);
+            if (title == null) {
+                title = humanize(anchor);                                    // target outside our corpus (appendix, plugins...)
+            }
             return Matcher.quoteReplacement("\"" + title + "\"");
         });
     }
 
-    /** Fallback until pass 1 exists: "data.sql.datasource.connection-pool" -> "connection pool" */
-    private String humanize(String anchor) {
-        return anchor.substring(anchor.lastIndexOf('.') + 1).replace('-', ' ');
+    /**
+     * Fallback when the target isn't in the index:
+     *   "data.sql.datasource.connection-pool"       -> "connection pool"
+     *   "reference:features/profiles.adoc"          -> "profiles"
+     *   "reference:packaging/container-images/index.adoc" -> "container images"
+     */
+    private String humanize(String key) {
+        String name = key.replaceFirst("^[a-z-]+:", "")                 // drop a module prefix like "reference:"
+                         .replaceFirst("\\.adoc$", "");                 // drop the file extension
+        if (name.endsWith("/index")) {
+            name = name.substring(0, name.length() - "/index".length()); // ".../container-images/index" -> folder name
+        }
+        name = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('.')) + 1);
+        return name.replace('-', ' ');
     }
 }

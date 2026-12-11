@@ -1,12 +1,18 @@
 package com.springdocs.rag.ingestion;
 
+import com.springdocs.rag.ingestion.chunker.Chunk;
+import com.springdocs.rag.ingestion.chunker.ChunkFactory;
+import com.springdocs.rag.ingestion.chunker.ChunkWriter;
+import com.springdocs.rag.ingestion.chunker.Chunker;
 import org.asciidoctor.ast.Section;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -23,16 +29,22 @@ public class IngestionRunner implements CommandLineRunner {
     private final DocsCorpusLoader loader;
     private final AnchorTitleIndex anchorIndex;
     private final SectionTextExtractor extractor;
-    private final String testFile;
+    private final ChunkFactory chunkFactory;
+    private final ChunkWriter chunkWriter;
+    private final Chunker chunker;
 
     public IngestionRunner(DocsCorpusLoader loader,
                            AnchorTitleIndex anchorIndex,
                            SectionTextExtractor extractor,
-                           @Value("${rag.docs.test-file}") String testFile) {
+                           ChunkFactory chunkFactory,
+                           ChunkWriter chunkWriter,
+                           Chunker chunker) {
         this.loader = loader;
         this.anchorIndex = anchorIndex;
         this.extractor = extractor;
-        this.testFile = testFile;
+        this.chunkFactory = chunkFactory;
+        this.chunkWriter = chunkWriter;
+        this.chunker = chunker;
     }
 
     @Override
@@ -43,40 +55,43 @@ public class IngestionRunner implements CommandLineRunner {
         List<ParsedPage> pages = loader.loadAll();
         Map<String, String> titles = anchorIndex.build(pages);
 
-        // PASS 2: extract clean text for every page intro and every section
-        int sections = 0, intros = 0, leftovers = 0, placeholders = 0;
-        long characters = 0;
-        boolean samplePrinted = false;
-
+        // PASS 2: clean every page intro and section, then chunk it
+        List<Chunk> chunks = new ArrayList<>();
+        int leftovers = 0;
         for (ParsedPage page : pages) {
-            String intro = extractor.extractPreamble(page.document(), titles);
-            if (!intro.isBlank()) {
-                intros++;
-                characters += intro.length();
-                if (hasLeftovers(page.document().getId(), intro)) leftovers++;
+            List<String> intro = extractor.extractPreambleBlocks(page.document(), titles);
+            if (!intro.isEmpty()) {
+                chunks.addAll(chunkFactory.forPreamble(page, intro));
             }
-
             for (Section section : page.sections()) {
-                String text = extractor.extract(section, titles);
-                sections++;
-                characters += text.length();
-                if (hasLeftovers(section.getId(), text)) leftovers++;
-                if (text.contains("[Java example:")) placeholders++;
-
-                // Print ONE sample (first section of the test file) so the console stays readable
-                if (!samplePrinted && (page.module() + "/pages/" + page.pagePath()).equals(testFile)) {
-                    System.out.println("\n===== SAMPLE: " + section.getId() + " | "
-                            + TitleNormalizer.normalize(section.getTitle()) + "\n" + text + "\n=====\n");
-                    samplePrinted = true;
+                List<String> blocks = extractor.extractBlocks(section, titles);
+                if (blocks.isEmpty()) {
+                    continue;                       // heading-only section: its content lives in its sub-sections
                 }
+                chunks.addAll(chunkFactory.forSection(page, section, blocks));
             }
         }
+        for (Chunk chunk : chunks) {
+            if (hasLeftovers(chunk.id(), chunk.text())) leftovers++;
+        }
 
-        log.info("Pages: {} | intros: {} | sections: {} | characters: {} (~{} tokens)",
-                pages.size(), intros, sections, characters, characters / 4);
-        log.info("Sections/intros with leftover markup: {} | sections with missing code placeholders: {}",
-                leftovers, placeholders);
-        log.info("Ingestion pass finished in {} ms", System.currentTimeMillis() - start);
+        Path file = chunkWriter.write(chunks);
+        report(chunks, leftovers, file, System.currentTimeMillis() - start);
+    }
+
+    private void report(List<Chunk> chunks, int leftovers, Path file, long millis) {
+        IntSummaryStatistics tokens = chunks.stream().mapToInt(Chunk::tokenCount).summaryStatistics();
+        long splitSections = chunks.stream().filter(c -> c.chunkCount() > 1).map(Chunk::anchor).distinct().count();
+        long overMax = chunks.stream().filter(c -> c.tokenCount() > chunker.maxTokens()).count();
+        long tiny = chunks.stream().filter(c -> c.tokenCount() < 30).count();
+        long placeholders = chunks.stream().filter(c -> c.text().contains("[Java example:")).count();
+
+        log.info("Chunks: {} | tokens avg {} / min {} / max {} | total ~{}",
+                tokens.getCount(), Math.round(tokens.getAverage()), tokens.getMin(), tokens.getMax(), tokens.getSum());
+        log.info("Sections split: {} | chunks over {} tokens: {} | tiny chunks (<30 tokens): {}",
+                splitSections, chunker.maxTokens(), overMax, tiny);
+        log.info("Leftover markup: {} | missing code placeholders: {}", leftovers, placeholders);
+        log.info("Wrote {} in {} ms", file, millis);
     }
 
     /** Logs a short excerpt around the first uncleaned macro, so it's easy to find and fix. */

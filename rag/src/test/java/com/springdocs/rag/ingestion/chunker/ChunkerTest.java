@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ChunkerTest {
 
     // maxTokens = 100 (~400 chars), overlap only for blocks up to 30 tokens (~120 chars)
-    private final com.example.springdocsrag.ingestion.Chunker chunker = new com.example.springdocsrag.ingestion.Chunker(100, 30);
+    private final Chunker chunker = new Chunker(100, 30);
 
     private static String words(int tokens) {
         return "x".repeat(tokens * 4);                       // estimateTokens = chars / 4
@@ -49,5 +49,4 @@ class ChunkerTest {
         assertThat(chunks).hasSize(1);                                         // 80 + 41 > 100, but <= 150: glued
     }
 
-    // TODO (your turn): a block ending with ":" followed by a code block should stay together
 }

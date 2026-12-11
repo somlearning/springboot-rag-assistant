@@ -66,7 +66,12 @@
         </dependency>
 
         <!-- Postgres dependencies end -->
-
+        <!-- add rest client to support api calls -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
+        <!-- add rest client to support api calls -->
 	</dependencies>
 
 	<build>

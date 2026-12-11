@@ -8,6 +8,7 @@ import org.asciidoctor.ast.Section;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.nio.file.Path;
@@ -19,6 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Component
+@ConditionalOnProperty(name = "rag.ingestion.enabled", havingValue = "true")
 public class IngestionRunner implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(IngestionRunner.class);

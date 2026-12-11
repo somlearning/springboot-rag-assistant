@@ -21,3 +21,12 @@ rag:
     max-tokens: 500
     overlap-max-tokens: 120
     output: data/chunks.jsonl
+  cohere:
+    api-key: ${COHERE_API_KEY}
+    document-model: embed-v5.0-pro
+    query-model: embed-v5.0-fast
+    dimension: 1024
+  ingestion:
+    enabled: false
+  demo:
+    embedding: true

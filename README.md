@@ -241,7 +241,7 @@ springdocs-rag/
 ## Roadmap
 
 - [x] **Phase 0 — Decisions:** stack, dataset, model providers
-- [ ] **Phase 1 — Ingestion and chunking:** parse AsciiDoc, section-aware chunks with metadata
+- [x] **Phase 1 — Ingestion and chunking:** parse AsciiDoc, section-aware chunks with metadata
 - [ ] **Phase 2 — Embeddings and storage:** Postgres + pgvector in Docker, batch embedding
 - [ ] **Phase 3 — Retrieval:** vector search → hybrid search with RRF
 - [ ] **Phase 4 — Generation:** grounded prompts, citations, "I don't know" behavior

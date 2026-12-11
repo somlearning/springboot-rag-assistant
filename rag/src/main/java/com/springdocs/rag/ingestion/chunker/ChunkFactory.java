@@ -1,5 +1,7 @@
-package com.example.springdocsrag.ingestion;
+package com.springdocs.rag.ingestion.chunker;
 
+import com.springdocs.rag.ingestion.ParsedPage;
+import com.springdocs.rag.ingestion.TitleNormalizer;
 import org.asciidoctor.ast.ContentNode;
 import org.asciidoctor.ast.Section;
 import org.springframework.beans.factory.annotation.Value;

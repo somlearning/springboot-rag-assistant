@@ -1,4 +1,4 @@
-package com.example.springdocsrag.ingestion;
+package com.springdocs.rag.ingestion.chunker;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;

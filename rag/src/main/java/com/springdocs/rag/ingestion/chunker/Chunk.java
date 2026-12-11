@@ -1,4 +1,4 @@
-package com.example.springdocsrag.ingestion;
+package com.springdocs.rag.ingestion.chunker;
 
 /**
  * One unit of retrieval: what gets embedded in Phase 2 and returned as a citation.

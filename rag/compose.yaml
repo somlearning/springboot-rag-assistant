@@ -1,0 +1,21 @@
+# Local development database: PostgreSQL 18 with the pgvector extension.
+# Start:  docker compose up -d      Stop: docker compose down      Wipe data: docker compose down -v
+services:
+  postgres:
+    # Pinned on purpose: pgvector 0.8.3/0.8.4 fixed HNSW index corruption during VACUUM
+    image: pgvector/pgvector:0.8.6-pg18
+    environment:
+      POSTGRES_DB: springdocs_rag
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-rag}
+    ports:
+      - "5433:5432"          # host 5433 -> container 5432, so it can't clash with a local Postgres on 5432
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d springdocs_rag"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:

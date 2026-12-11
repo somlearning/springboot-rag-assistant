@@ -10,3 +10,9 @@ rag:
     code-path: ${DOCS_SOURCE_PATH}/spring-boot-docs/src/main/java
     test-file: ${DOCS_SOURCE_PATH}/spring-boot-docs/src/docs/antora/modules/how-to/pages/data-access.adoc
     modules:  how-to, reference
+    version: 4.1.3
+    base-url: https://docs.spring.io/spring-boot/
+  chunking:
+    max-tokens: 500
+    overlap-max-tokens: 120
+    output: data/chunks.jsonl

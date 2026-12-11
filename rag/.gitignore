@@ -31,3 +31,5 @@ build/
 
 ## ENV ##
 .env
+## data folder ##
+data/

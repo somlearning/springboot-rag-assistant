@@ -42,14 +42,14 @@ public class ChunkRepository {
         for (int i = 0; i < chunks.size(); i++) {
             Chunk c = chunks.get(i);
             jdbc.sql("""
-                    INSERT INTO doc_chunk (id, version, module, source_path, page_title, section_title, breadcrumb,
+                    INSERT INTO doc_chunk (id, version, module_name, source_path, page_title, section_title, breadcrumb,
                                            anchor, url, chunk_index, chunk_count, token_count, content,
                                            content_hash, embedding_model, embedding, updated_at)
-                    VALUES (:id, :version, :module, :sourcePath, :pageTitle, :sectionTitle, :breadcrumb,
+                    VALUES (:id, :version, :module_name, :sourcePath, :pageTitle, :sectionTitle, :breadcrumb,
                             :anchor, :url, :chunkIndex, :chunkCount, :tokenCount, :content,
                             :contentHash, :model, CAST(:embedding AS vector), now())
                     ON CONFLICT (id) DO UPDATE SET
-                        version = EXCLUDED.version,           module = EXCLUDED.module,
+                        version = EXCLUDED.version,           module_name = EXCLUDED.module_name,
                         source_path = EXCLUDED.source_path,   page_title = EXCLUDED.page_title,
                         section_title = EXCLUDED.section_title, breadcrumb = EXCLUDED.breadcrumb,
                         anchor = EXCLUDED.anchor,             url = EXCLUDED.url,
@@ -60,7 +60,7 @@ public class ChunkRepository {
                     """)
                 .param("id", c.id())
                 .param("version", c.version())
-                .param("module", c.module())
+                .param("module_name", c.module())
                 .param("sourcePath", c.sourcePath())
                 .param("pageTitle", c.pageTitle())
                 .param("sectionTitle", c.sectionTitle())

@@ -1,6 +1,7 @@
-package com.springdocs.rag.ingestion.chunker;
+package com.springdocs.rag.store;
 
 import com.springdocs.rag.embedding.VectorMath;
+import com.springdocs.rag.ingestion.chunker.Chunk;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;

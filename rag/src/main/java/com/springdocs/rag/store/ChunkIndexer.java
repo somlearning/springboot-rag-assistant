@@ -1,6 +1,8 @@
-package com.springdocs.rag.ingestion.chunker;
+package com.springdocs.rag.store;
 
 import com.springdocs.rag.embedding.CohereEmbeddingClient;
+import com.springdocs.rag.ingestion.chunker.Chunk;
+import com.springdocs.rag.ingestion.chunker.Chunker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,8 +27,10 @@ import java.util.Set;
  *     so a failure halfway through keeps the progress: the next run continues where it stopped.
  *  4. Delete rows for chunks that no longer exist.
  *
- * Throttling: Cohere allows a fixed number of embedded inputs per minute. We stay under it by
- * counting inputs sent in the current 60-second window and pausing before a batch that would exceed it.
+ * Throttling: Cohere limits both INPUTS per minute (2,000) and, for trial keys, TOKENS per minute
+ * (100,000). We count both in the current 60-second window and pause before a batch that would exceed
+ * either limit. Batches are also capped by tokens, so one batch can never exceed a minute's budget.
+ * Token counts are estimates (characters / 4), so the defaults keep a wide safety margin.
  */
 @Component
 public class ChunkIndexer {
@@ -38,17 +42,24 @@ public class ChunkIndexer {
     private final CohereEmbeddingClient embeddingClient;
     //to handle toomany requests error from cohere api
     private final int maxInputsPerMinute;
+    private final int maxTokensPerMinute;
+    private final int maxTokensPerBatch;
 
     // current rate-limit window
     private long windowStart = 0;
     private int inputsInWindow = 0;
+    private int tokensInWindow = 0;
 
     public ChunkIndexer(ChunkRepository repository,
                         CohereEmbeddingClient embeddingClient,
-                        @Value("${rag.cohere.max-inputs-per-minute:1500}") int maxInputsPerMinute) {
+                        @Value("${rag.cohere.max-inputs-per-minute:1500}") int maxInputsPerMinute,
+                        @Value("${rag.cohere.max-tokens-per-minute:60000}") int maxTokensPerMinute,
+                        @Value("${rag.cohere.max-tokens-per-batch:20000}") int maxTokensPerBatch) {
         this.repository = repository;
         this.embeddingClient = embeddingClient;
         this.maxInputsPerMinute = maxInputsPerMinute;
+        this.maxTokensPerMinute = maxTokensPerMinute;
+        this.maxTokensPerBatch = Math.min(maxTokensPerBatch, maxTokensPerMinute);
     }
 
     public record IndexResult(int total, int unchanged, int embedded, int deleted) {
@@ -80,13 +91,15 @@ public class ChunkIndexer {
         log.info("{} chunks: {} unchanged, {} to embed with {}",
                 chunks.size(), chunks.size() - toEmbed.size(), toEmbed.size(), model);
 
-        // 3: embed + save, batch by batch
-        for (int from = 0; from < toEmbed.size(); from += BATCH_SIZE) {
-            List<Chunk> batch = toEmbed.subList(from, Math.min(from + BATCH_SIZE, toEmbed.size()));
-            throttle(batch.size());
+        // 3: embed + save, batch by batch (batches limited by count AND by tokens)
+        int done = 0;
+        for (List<Chunk> batch : batches(toEmbed)) {
+            int batchTokens = batch.stream().mapToInt(c -> Chunker.estimateTokens(c.embeddingText())).sum();
+            throttle(batch.size(), batchTokens);
             List<float[]> vectors = embeddingClient.embedDocuments(batch.stream().map(Chunk::embeddingText).toList());
             repository.upsertBatch(batch, vectors, hashes, model);    // HTTP call is done BEFORE the DB transaction
-            log.info("Stored {}/{}", from + batch.size(), toEmbed.size());
+            done += batch.size();
+            log.info("Stored {}/{} (batch of {}, ~{} tokens)", done, toEmbed.size(), batch.size(), batchTokens);
         }
 
         // 4: remove chunks that disappeared from the docs
@@ -96,16 +109,41 @@ public class ChunkIndexer {
         return new IndexResult(chunks.size(), chunks.size() - toEmbed.size(), toEmbed.size(), deleted);
     }
 
-    /** Waits until the next minute window if sending this batch would exceed the per-minute input limit. */
-    private void throttle(int inputs) {
+    /** Groups chunks into batches of at most 96 inputs and at most maxTokensPerBatch estimated tokens. */
+    private List<List<Chunk>> batches(List<Chunk> chunks) {
+        List<List<Chunk>> batches = new ArrayList<>();
+        List<Chunk> current = new ArrayList<>();
+        int currentTokens = 0;
+        for (Chunk chunk : chunks) {
+            int tokens = Chunker.estimateTokens(chunk.embeddingText());
+            if (!current.isEmpty() && (current.size() == BATCH_SIZE || currentTokens + tokens > maxTokensPerBatch)) {
+                batches.add(current);
+                current = new ArrayList<>();
+                currentTokens = 0;
+            }
+            current.add(chunk);                                    // a single oversized chunk still gets its own batch
+            currentTokens += tokens;
+        }
+        if (!current.isEmpty()) {
+            batches.add(current);
+        }
+        return batches;
+    }
+
+    /** Waits for the next minute window if this batch would exceed the per-minute input or token limit. */
+    private void throttle(int inputs, int tokens) {
         long now = System.currentTimeMillis();
         if (now - windowStart >= 60_000) {                         // a new window has started
             windowStart = now;
             inputsInWindow = 0;
+            tokensInWindow = 0;
         }
-        if (inputsInWindow + inputs > maxInputsPerMinute) {
-            long wait = 60_000 - (now - windowStart) + 1_000;     // until the window resets, plus a second of margin
-            log.info("Throttling: {} inputs sent this minute, waiting {} s", inputsInWindow, wait / 1000);
+        boolean tooManyInputs = inputsInWindow + inputs > maxInputsPerMinute;
+        boolean tooManyTokens = tokensInWindow + tokens > maxTokensPerMinute;
+        if ((tooManyInputs || tooManyTokens) && inputsInWindow > 0) {
+            long wait = 60_000 - (now - windowStart) + 2_000;     // until the window resets, plus 2 s of margin
+            log.info("Throttling: ~{} tokens / {} inputs sent this minute, waiting {} s",
+                    tokensInWindow, inputsInWindow, wait / 1000);
             try {
                 Thread.sleep(wait);
             } catch (InterruptedException e) {
@@ -114,8 +152,10 @@ public class ChunkIndexer {
             }
             windowStart = System.currentTimeMillis();
             inputsInWindow = 0;
+            tokensInWindow = 0;
         }
         inputsInWindow += inputs;
+        tokensInWindow += tokens;
     }
 
     private static String hash(String text) {

@@ -1,6 +1,7 @@
 package com.springdocs.rag.ingestion;
 
 import com.springdocs.rag.ingestion.chunker.*;
+import com.springdocs.rag.store.ChunkIndexer;
 import org.asciidoctor.ast.Section;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -50,11 +50,12 @@ public class AnswerService {
         this.llm = llm;
         this.topK = topK;
         this.docsVersion = docsVersion;
+        log.info(">>> AnswerService created, provider={}, model={}", llm.provider(), llm.model());
     }
 
     public AskResponse ask(String question) {
         long start = System.currentTimeMillis();
-
+        log.info("ask received: \"{}\" (provider={})", question, llm.provider());
         // 1. Retrieve
         List<SearchResult> results = searchService.search(question, topK);
 

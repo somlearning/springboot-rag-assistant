@@ -23,14 +23,16 @@ import java.util.List;
  *  - Cohere accepts at most 96 texts per call, so documents are sent in batches.
  *  - Embed 5 Pro and Fast share one embedding space: index with Pro (quality), query with Fast (speed).
  *  - truncate=NONE: an over-long input fails loudly instead of being silently cut.
- *  - Rate limits (429) and server errors (5xx) are retried with exponential backoff.
+ *  - Rate limits (429) and server errors (5xx) are retried: honour Retry-After if Cohere sends it,
+ *    otherwise exponential backoff 5s, 10s, 20s, 40s, 60s (a per-MINUTE limit needs waits that long).
  */
 @Component
 public class CohereEmbeddingClient {
 
     private static final Logger log = LoggerFactory.getLogger(CohereEmbeddingClient.class);
     private static final int MAX_TEXTS_PER_CALL = 96;
-    private static final int MAX_ATTEMPTS = 5;
+    private static final int MAX_ATTEMPTS = 6;
+    private static final long MAX_WAIT_MILLIS = 60_000;
 
     private final RestClient restClient;
     private final String apiKey;
@@ -90,7 +92,7 @@ public class CohereEmbeddingClient {
         if (apiKey.isBlank()) {
             throw new IllegalStateException("COHERE_API_KEY is not set: add it to .env or your environment");
         }
-        long waitMillis = 1_000;
+        long waitMillis = 5_000;
         for (int attempt = 1; ; attempt++) {
             try {
                 return restClient.post()
@@ -101,17 +103,33 @@ public class CohereEmbeddingClient {
                         .body(EmbedResponse.class);
             } catch (HttpClientErrorException.TooManyRequests | HttpServerErrorException e) {
                 if (attempt == MAX_ATTEMPTS) {
-                    throw e;
+                    throw new IllegalStateException("Cohere still failing after " + MAX_ATTEMPTS + " attempts ("
+                            + e.getStatusCode() + "): " + e.getResponseBodyAsString(), e);
                 }
-                log.warn("Cohere returned {} (attempt {}/{}), retrying in {} ms",
-                        e.getStatusCode(), attempt, MAX_ATTEMPTS, waitMillis);
-                sleep(waitMillis);
-                waitMillis *= 2;                                   // exponential backoff: 1s, 2s, 4s, 8s
+                long wait = retryAfterMillis(e).orElse(waitMillis);
+                log.warn("Cohere returned {} (attempt {}/{}), retrying in {} s. Cohere says: {}",
+                        e.getStatusCode(), attempt, MAX_ATTEMPTS, wait / 1000, e.getResponseBodyAsString());
+                sleep(wait);
+                waitMillis = Math.min(waitMillis * 2, MAX_WAIT_MILLIS);
             } catch (HttpClientErrorException e) {
                 // 400/401/403...: retrying won't help, show Cohere's explanation
                 throw new IllegalStateException("Cohere rejected the request (" + e.getStatusCode() + "): "
                         + e.getResponseBodyAsString(), e);
             }
+        }
+    }
+
+    /** If the server says how long to wait (Retry-After: seconds), do exactly that. */
+    private static java.util.Optional<Long> retryAfterMillis(org.springframework.web.client.RestClientResponseException e) {
+        HttpHeaders headers = e.getResponseHeaders();
+        String value = headers == null ? null : headers.getFirst(HttpHeaders.RETRY_AFTER);
+        if (value == null) {
+            return java.util.Optional.empty();
+        }
+        try {
+            return java.util.Optional.of(Math.min(Long.parseLong(value.trim()) * 1000, MAX_WAIT_MILLIS));
+        } catch (NumberFormatException ignored) {
+            return java.util.Optional.empty();              // it can also be a date; then use our own backoff
         }
     }
 

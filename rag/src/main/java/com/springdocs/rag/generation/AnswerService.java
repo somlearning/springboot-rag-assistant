@@ -11,13 +11,14 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 /**
  * The "RAG" in one place: Retrieve chunks -> Augment the prompt with them -> Generate an answer.
  */
 @Service
 public class AnswerService {
-
+    private static final Logger log = LoggerFactory.getLogger(AnswerService.class);
     // Rules for Claude. The key ones: use ONLY the sources, cite them, and say so when the answer isn't there.
     static final String SYSTEM_PROMPT = """
             You are a Spring Boot documentation assistant. You answer questions about Spring Boot %s.
@@ -70,6 +71,9 @@ public class AnswerService {
             SearchResult r = results.get(i);
             sources.add(new AskResponse.Source(i + 1, r.breadcrumb(), r.url(), r.score(), cited.contains(i + 1)));
         }
+        log.info("ask \"{}\" -> provider={} model={} | {} sources, cited {} | tokens in/out {}/{} | {} ms",
+                question, llm.provider(), llm.model(), results.size(), cited,
+                completion.inputTokens(), completion.outputTokens(), System.currentTimeMillis() - start);
 
         return new AskResponse(
                 question,

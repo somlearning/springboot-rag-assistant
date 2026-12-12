@@ -21,13 +21,28 @@ rag:
     max-tokens: 500
     overlap-max-tokens: 120
     output: data/chunks.jsonl
+  ingestion:
+    enabled: false
+  demo:
+    embedding: true
+  llm:
+    provider: cohere            # cohere | claude | ollama
   cohere:
     api-key: ${COHERE_API_KEY}
     document-model: embed-v5.0-pro
     query-model: embed-v5.0-fast
     dimension: 1024
-    max-inputs-per-minute: 1500
-  ingestion:
-    enabled: false
-  demo:
-    embedding: true
+    max-tokens-per-minute: 60000
+    max-tokens-per-batch: 20000
+    chat-model: command-a-plus-05-2026
+  claude:
+    api-key: ${ANTHROPIC_API_KEY}
+    model: claude-sonnet-5-5
+    max-tokens: 4096
+    effort: low
+  ollama:
+    base-url: http://localhost:11434
+    model: qwen3:8b
+    num-ctx: 16384
+  retrieval:
+    top-k: 6

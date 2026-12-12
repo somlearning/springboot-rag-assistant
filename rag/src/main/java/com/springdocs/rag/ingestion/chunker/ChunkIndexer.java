@@ -3,6 +3,7 @@ package com.springdocs.rag.ingestion.chunker;
 import com.springdocs.rag.embedding.CohereEmbeddingClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
@@ -23,6 +24,9 @@ import java.util.Set;
  *  3. Embed the changed/new chunks 96 at a time, and save each batch right away,
  *     so a failure halfway through keeps the progress: the next run continues where it stopped.
  *  4. Delete rows for chunks that no longer exist.
+ *
+ * Throttling: Cohere allows a fixed number of embedded inputs per minute. We stay under it by
+ * counting inputs sent in the current 60-second window and pausing before a batch that would exceed it.
  */
 @Component
 public class ChunkIndexer {
@@ -32,10 +36,19 @@ public class ChunkIndexer {
 
     private final ChunkRepository repository;
     private final CohereEmbeddingClient embeddingClient;
+    //to handle toomany requests error from cohere api
+    private final int maxInputsPerMinute;
 
-    public ChunkIndexer(ChunkRepository repository, CohereEmbeddingClient embeddingClient) {
+    // current rate-limit window
+    private long windowStart = 0;
+    private int inputsInWindow = 0;
+
+    public ChunkIndexer(ChunkRepository repository,
+                        CohereEmbeddingClient embeddingClient,
+                        @Value("${rag.cohere.max-inputs-per-minute:1500}") int maxInputsPerMinute) {
         this.repository = repository;
         this.embeddingClient = embeddingClient;
+        this.maxInputsPerMinute = maxInputsPerMinute;
     }
 
     public record IndexResult(int total, int unchanged, int embedded, int deleted) {
@@ -70,6 +83,7 @@ public class ChunkIndexer {
         // 3: embed + save, batch by batch
         for (int from = 0; from < toEmbed.size(); from += BATCH_SIZE) {
             List<Chunk> batch = toEmbed.subList(from, Math.min(from + BATCH_SIZE, toEmbed.size()));
+            throttle(batch.size());
             List<float[]> vectors = embeddingClient.embedDocuments(batch.stream().map(Chunk::embeddingText).toList());
             repository.upsertBatch(batch, vectors, hashes, model);    // HTTP call is done BEFORE the DB transaction
             log.info("Stored {}/{}", from + batch.size(), toEmbed.size());
@@ -80,6 +94,28 @@ public class ChunkIndexer {
 
         log.info("Database now: {}", repository.stats());
         return new IndexResult(chunks.size(), chunks.size() - toEmbed.size(), toEmbed.size(), deleted);
+    }
+
+    /** Waits until the next minute window if sending this batch would exceed the per-minute input limit. */
+    private void throttle(int inputs) {
+        long now = System.currentTimeMillis();
+        if (now - windowStart >= 60_000) {                         // a new window has started
+            windowStart = now;
+            inputsInWindow = 0;
+        }
+        if (inputsInWindow + inputs > maxInputsPerMinute) {
+            long wait = 60_000 - (now - windowStart) + 1_000;     // until the window resets, plus a second of margin
+            log.info("Throttling: {} inputs sent this minute, waiting {} s", inputsInWindow, wait / 1000);
+            try {
+                Thread.sleep(wait);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interrupted while throttling", e);
+            }
+            windowStart = System.currentTimeMillis();
+            inputsInWindow = 0;
+        }
+        inputsInWindow += inputs;
     }
 
     private static String hash(String text) {

@@ -1,9 +1,6 @@
 package com.springdocs.rag.ingestion;
 
-import com.springdocs.rag.ingestion.chunker.Chunk;
-import com.springdocs.rag.ingestion.chunker.ChunkFactory;
-import com.springdocs.rag.ingestion.chunker.ChunkWriter;
-import com.springdocs.rag.ingestion.chunker.Chunker;
+import com.springdocs.rag.ingestion.chunker.*;
 import org.asciidoctor.ast.Section;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,19 +31,22 @@ public class IngestionRunner implements CommandLineRunner {
     private final ChunkFactory chunkFactory;
     private final ChunkWriter chunkWriter;
     private final Chunker chunker;
+    private final ChunkIndexer chunkIndexer;
 
     public IngestionRunner(DocsCorpusLoader loader,
                            AnchorTitleIndex anchorIndex,
                            SectionTextExtractor extractor,
                            ChunkFactory chunkFactory,
                            ChunkWriter chunkWriter,
-                           Chunker chunker) {
+                           Chunker chunker,
+                           ChunkIndexer chunkIndexer) {
         this.loader = loader;
         this.anchorIndex = anchorIndex;
         this.extractor = extractor;
         this.chunkFactory = chunkFactory;
         this.chunkWriter = chunkWriter;
         this.chunker = chunker;
+        this.chunkIndexer = chunkIndexer;
     }
 
     @Override
@@ -79,6 +79,15 @@ public class IngestionRunner implements CommandLineRunner {
 
         Path file = chunkWriter.write(chunks);
         report(chunks, leftovers, file, System.currentTimeMillis() - start);
+
+        // Phase 2: embed what changed and store everything in Postgres
+        if (leftovers > 0) {
+            log.warn("Not storing: fix the {} chunks with leftover markup first", leftovers);
+            return;
+        }
+        ChunkIndexer.IndexResult result = chunkIndexer.index(chunks);
+        log.info("Indexing done: {} chunks | {} unchanged | {} embedded | {} deleted",
+                result.total(), result.unchanged(), result.embedded(), result.deleted());
     }
 
     private void report(List<Chunk> chunks, int leftovers, Path file, long millis) {

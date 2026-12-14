@@ -4,7 +4,7 @@
 
 A retrieval-augmented generation (RAG) application built end to end in **Java 21, Spring Boot 4, PostgreSQL/pgvector and React**: from parsing the raw documentation source to a web UI with cited answers.
 
-![Screenshot of the Spring Boot Docs Assistant](docs/screenshot.png)
+![Screenshot of the Spring Boot Docs Assistant](rag/docs/screenshot.png)
 
 ---
 

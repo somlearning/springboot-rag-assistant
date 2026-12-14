@@ -8,6 +8,9 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/springdocs_rag}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+logging:
+  level:
+    org.springframework.web: INFO
 rag:
   docs:
     source-path: ${DOCS_SOURCE_PATH}/spring-boot-docs/src/docs/antora/modules

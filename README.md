@@ -21,23 +21,9 @@ General-purpose AI assistants often answer Spring Boot questions with outdated o
 
 ## How it works
 
-```mermaid
-flowchart LR
-    subgraph Ingestion["Ingestion (offline)"]
-        A[117 AsciiDoc pages<br/>Spring Boot 4.1.3 source] --> B[Parse + clean<br/>AsciidoctorJ]
-        B --> C[Section-aware<br/>chunking]
-        C --> D[Cohere Embed 5<br/>1024-dim vectors]
-        D --> E[(PostgreSQL<br/>+ pgvector)]
-    end
-    subgraph Query["Question time"]
-        U[React UI] -->|question| API[Spring Boot API]
-        API --> V[Embed question]
-        V --> R[Nearest chunks<br/>HNSW index]
-        R --> E
-        R --> L[LLM answers from<br/>numbered sources only]
-        L -->|answer + citations| U
-    end
-```
+## Architecture
+
+![RAG architecture: offline ingestion into pgvector and cited answers at question time](rag/docs/architecture.png)
 
 ## Engineering highlights
 

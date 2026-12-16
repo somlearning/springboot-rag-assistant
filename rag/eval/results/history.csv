@@ -1,0 +1,2 @@
+timestamp,label,questions,hit@1,hit@3,hit@5,hit@10,mrr@10
+2026-12-16T21:09:11.539928Z,vector-baseline,45,0.800,0.956,0.978,1.000,0.880

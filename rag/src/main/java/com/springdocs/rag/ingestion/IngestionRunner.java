@@ -11,9 +11,11 @@ import org.springframework.stereotype.Component;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -24,7 +26,7 @@ public class IngestionRunner implements CommandLineRunner {
     private static final Logger log = LoggerFactory.getLogger(IngestionRunner.class);
 
     // Markup that should NEVER survive cleaning. Finding any = a cleaner bug to fix.
-    private static final Pattern LEFTOVER = Pattern.compile("javadoc:|xref:|include-code::|\\{(url|code)-[a-z0-9-]+\\}");
+    private static final Pattern LEFTOVER = Pattern.compile("javadoc:|xref:|configprop:|include-code::|\\{(url|code)-[a-z0-9-]+\\}");
 
     private final DocsCorpusLoader loader;
     private final AnchorTitleIndex anchorIndex;
@@ -62,6 +64,7 @@ public class IngestionRunner implements CommandLineRunner {
         List<Chunk> chunks = new ArrayList<>();
         int leftovers = 0;
         for (ParsedPage page : pages) {
+            int before = chunks.size();
             List<String> intro = extractor.extractPreambleBlocks(page.document(), titles);
             if (!intro.isEmpty()) {
                 chunks.addAll(chunkFactory.forPreamble(page, intro));
@@ -73,17 +76,27 @@ public class IngestionRunner implements CommandLineRunner {
                 }
                 chunks.addAll(chunkFactory.forSection(page, section, blocks));
             }
+            // A page with content but no chunks means text was silently lost
+            if (chunks.size() == before && !page.document().getBlocks().isEmpty()) {
+                log.warn("No chunks for page '{}' (id {})", page.document().getDoctitle(), page.document().getId());
+            }
         }
         for (Chunk chunk : chunks) {
             if (hasLeftovers(chunk.id(), chunk.text())) leftovers++;
+        }
+        // id = anchor#index has no page path, so two pages with the same anchor would overwrite each other
+        Set<String> ids = new HashSet<>();
+        List<String> duplicates = chunks.stream().map(Chunk::id).filter(id -> !ids.add(id)).toList();
+        if (!duplicates.isEmpty()) {
+            log.warn("Duplicate chunk ids: {}", duplicates);
         }
 
         Path file = chunkWriter.write(chunks);
         report(chunks, leftovers, file, System.currentTimeMillis() - start);
 
         // Phase 2: embed what changed and store everything in Postgres
-        if (leftovers > 0) {
-            log.warn("Not storing: fix the {} chunks with leftover markup first", leftovers);
+        if (leftovers > 0 || !duplicates.isEmpty()) {
+            log.warn("Not storing: {} chunks with leftover markup, {} duplicate ids", leftovers, duplicates.size());
             return;
         }
         ChunkIndexer.IndexResult result = chunkIndexer.index(chunks);

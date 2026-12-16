@@ -12,6 +12,8 @@ logging:
   level:
     org.springframework.web: INFO
 rag:
+  eval:
+    enabled: false #defalut to false
   docs:
     source-path: ${DOCS_SOURCE_PATH}/spring-boot-docs/src/docs/antora/modules
     #source-path: ${DOCS_SOURCE_PATH:../spring-boot-docs/src/docs/antora/modules/}

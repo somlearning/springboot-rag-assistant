@@ -75,7 +75,10 @@ public class SectionTextExtractor {
         }
         StructuralNode first = document.getBlocks().get(0);
         if (!"preamble".equals(first.getContext())) {
-            return List.of();
+            // AsciidoctorJ only creates a preamble when the page has == headings. Without any,
+            // the text hangs directly off the document, so take all of it.
+            boolean hasSections = document.getBlocks().stream().anyMatch(b -> b instanceof Section);
+            return hasSections ? List.of() : childrenBlocks(document, document.getId(), anchorTitles);
         }
         return childrenBlocks(first, document.getId(), anchorTitles);
     }

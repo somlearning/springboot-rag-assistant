@@ -4,6 +4,7 @@ import org.asciidoctor.ast.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -15,6 +16,7 @@ import java.util.stream.Stream;
 
 /** Finds every .adoc page in the configured modules and parses each one once. */
 @Component
+@ConditionalOnProperty(name = "rag.ingestion.enabled", havingValue = "true")
 public class DocsCorpusLoader {
 
     private static final Logger log = LoggerFactory.getLogger(DocsCorpusLoader.class);

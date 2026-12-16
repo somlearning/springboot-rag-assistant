@@ -6,6 +6,7 @@ import org.asciidoctor.Options;
 import org.asciidoctor.ast.Document;
 import org.asciidoctor.ast.Section;
 import org.asciidoctor.ast.StructuralNode;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.nio.file.Path;
@@ -14,6 +15,7 @@ import java.util.List;
 
 /** Thin wrapper around AsciidoctorJ: parse a file into a tree, and list its sections. */
 @Component
+@ConditionalOnProperty(name = "rag.ingestion.enabled", havingValue = "true")
 public class AsciidocParser {
 
     // Expensive to create (it boots a JRuby runtime), so create once and reuse

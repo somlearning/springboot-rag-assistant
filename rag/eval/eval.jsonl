@@ -13,14 +13,14 @@
 {"id":"q13","type":"paraphrase","question":"How do I produce a standalone native executable instead of a regular jar?","expected":["reference/pages/packaging/native-image/introducing-graalvm-native-images.adoc","how-to/pages/native-image/developing-your-first-application.adoc"]}
 {"id":"q14","type":"paraphrase","question":"How do I package my app into a container image that rebuilds quickly when only my code changes?","expected":["reference/pages/packaging/container-images/efficient-images.adoc","reference/pages/packaging/container-images/dockerfiles.adoc"]}
 {"id":"q15","type":"paraphrase","question":"How can I have a database start automatically alongside my app while I develop locally?","expected":["how-to/pages/docker-compose.adoc","reference/pages/features/dev-services.adoc"]}
-{"id":"q16","type":"paraphrase","question":"How do I run my integration tests against a real database instead of an in-memory one?","expected":["reference/pages/testing/testcontainers.adoc"]}
+{"id":"q16","type":"paraphrase","question":"How do I run my integration tests against a real database instead of an in-memory one?","expected":["reference/pages/testing/testcontainers.adoc","reference/pages/testing/spring-boot-applications.adoc"]}
 {"id":"q17","type":"paraphrase","question":"How can I test just the web layer without starting the whole application?","expected":["reference/pages/testing/spring-boot-applications.adoc"]}
 {"id":"q18","type":"paraphrase","question":"Which helper classes exist for capturing console output and testing REST calls?","expected":["reference/pages/testing/test-utilities.adoc"]}
 {"id":"q19","type":"paraphrase","question":"How do I get my application to restart or reload automatically when I change code?","expected":["reference/pages/using/devtools.adoc","how-to/pages/hotswapping.adoc"]}
 {"id":"q20","type":"paraphrase","question":"How do I make the server finish in-flight requests before it stops?","expected":["reference/pages/web/graceful-shutdown.adoc"]}
 {"id":"q21","type":"paraphrase","question":"How do I let users sign in with their Google or GitHub account?","expected":["reference/pages/security/oauth2.adoc"]}
 {"id":"q22","type":"paraphrase","question":"How do I support single sign-on with an enterprise identity provider using SAML?","expected":["reference/pages/security/saml2.adoc"]}
-{"id":"q23","type":"paraphrase","question":"What protection do my web endpoints get by default, and how do I customize it?","expected":["reference/pages/web/spring-security.adoc","how-to/pages/security.adoc"]}
+{"id":"q23","type":"paraphrase","question":"What protection do my web endpoints get by default, and how do I customize it?","expected":["reference/pages/web/spring-security.adoc","how-to/pages/security.adoc","reference/pages/actuator/endpoints.adoc"]}
 {"id":"q24","type":"paraphrase","question":"How do I call another HTTP service from my application?","expected":["reference/pages/io/rest-client.adoc","how-to/pages/http-clients.adoc"]}
 {"id":"q25","type":"paraphrase","question":"How do I publish and consume messages with Kafka?","expected":["reference/pages/messaging/kafka.adoc"]}
 {"id":"q26","type":"paraphrase","question":"How do I send and receive messages through RabbitMQ?","expected":["reference/pages/messaging/amqp.adoc"]}

@@ -16,11 +16,14 @@ import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Retrieval eval. Run with: --rag.eval.enabled=true --rag.eval.label=vector-baseline
  * Metrics are chunk-rank based: rank = position of the first retrieved chunk whose source_path is in "expected".
  * not_covered questions are skipped (no retrieval call, excluded from hit@k and MRR).
+ * A per-type breakdown is logged to the console only, so history.csv keeps its columns.
  */
 @Component
 @ConditionalOnProperty(name = "rag.eval.enabled", havingValue = "true")
@@ -56,6 +59,7 @@ public class EvalRunner implements CommandLineRunner {
 
         int[] hits = new int[KS.length];
         double rrSum = 0;
+        Map<String, Tally> byType = new TreeMap<>();
         for (EvalQuestion q : covered) {
             List<String> sources = search(q.question());
             int rank = rankOf(q, sources);
@@ -63,9 +67,10 @@ public class EvalRunner implements CommandLineRunner {
                 if (rank > 0 && rank <= KS[i]) hits[i]++;
             }
             if (rank > 0) rrSum += 1.0 / rank;
-            if (rank == 0 || rank > 3) {
-                log.warn("{} rank={} \"{}\" expected={} top3={}", q.id(), rank == 0 ? "MISS" : rank,
-                        q.question(), q.expected(), sources.stream().limit(3).toList());
+            byType.computeIfAbsent(String.valueOf(q.type()), t -> new Tally()).add(rank);
+            if (rank != 1) {
+                log.warn("{} [{}] rank={} \"{}\" expected={} top3={}", q.id(), q.type(),
+                        rank == 0 ? "MISS" : rank, q.question(), q.expected(), sources.stream().limit(3).toList());
             }
         }
 
@@ -79,6 +84,22 @@ public class EvalRunner implements CommandLineRunner {
         log.info("Eval '{}' done: hit@1={} hit@3={} hit@5={} hit@10={} MRR@{}={}", label,
                 fmt((double) hits[0] / n), fmt((double) hits[1] / n), fmt((double) hits[2] / n),
                 fmt((double) hits[3] / n), MAX_K, fmt(rrSum / n));
+        byType.forEach((type, t) -> log.info("  {} (n={}): hit@1={} hit@3={} MRR@{}={}", type, t.n,
+                fmt((double) t.hit1 / t.n), fmt((double) t.hit3 / t.n), MAX_K, fmt(t.rrSum / t.n)));
+    }
+
+    private static final class Tally {
+        int n;
+        int hit1;
+        int hit3;
+        double rrSum;
+
+        void add(int rank) {
+            n++;
+            if (rank == 1) hit1++;
+            if (rank > 0 && rank <= 3) hit3++;
+            if (rank > 0) rrSum += 1.0 / rank;
+        }
     }
 
     /** Only place that knows the retriever's result type. Returns each chunk's page path (source_path form). */

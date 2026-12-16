@@ -2,6 +2,7 @@ package com.springdocs.rag.ingestion;
 
 import org.springframework.stereotype.Component;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -15,6 +16,9 @@ public class TextCleaner {
 
     // javadoc:javax.sql.DataSource[]   javadoc:org...Bean[format=annotation]
     private static final Pattern JAVADOC = Pattern.compile("javadoc:([^\\[\\s]+)\\[([^\\]]*)\\]");
+
+    // configprop:server.port[]   configprop:server.port[format=envvar]
+    private static final Pattern CONFIGPROP = Pattern.compile("configprop:([^\\[\\s]+)\\[([^\\]]*)\\]");
 
     // xref:reference:data/sql.adoc#data.sql.datasource[]   xref:...[Some text]
     private static final Pattern XREF = Pattern.compile("xref:([^\\[\\s]+)\\[([^\\]]*)\\]");
@@ -40,6 +44,7 @@ public class TextCleaner {
         // xref:...[configuring a single custom javadoc:javax.sql.DataSource[]]
         // and its inner "[]" would cut the xref match short if we did xref first.
         text = replaceJavadoc(text);
+        text = replaceConfigprop(text);                 // also before xref: same nested "[]" problem
         text = replaceXref(text, anchorTitles);
         text = ATTRIBUTE_LINK.matcher(text).replaceAll(m -> Matcher.quoteReplacement(m.group(1)));
         text = BARE_URL_ATTRIBUTE.matcher(text).replaceAll(m -> m.group(1).replace('-', ' '));   // NEW
@@ -61,6 +66,17 @@ public class TextCleaner {
                 name = attrs;                                             // explicit link text wins
             } else if (attrs.contains("format=annotation")) {
                 name = "@" + name;                                        // Bean -> @Bean
+            }
+            return Matcher.quoteReplacement(name);
+        });
+    }
+
+    /** configprop:a.b-c[] -> a.b-c ; with format=envvar -> A_BC, as the rendered docs show it. */
+    private String replaceConfigprop(String text) {
+        return CONFIGPROP.matcher(text).replaceAll(m -> {
+            String name = m.group(1);
+            if (m.group(2).contains("format=envvar")) {
+                name = name.replace("-", "").replace('.', '_').toUpperCase(Locale.ROOT);
             }
             return Matcher.quoteReplacement(name);
         });

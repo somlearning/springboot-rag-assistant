@@ -1,4 +1,4 @@
-# springdocs-rag
+# Spring Boot Docs Assistant: Answers with Citations
 
 Ask questions about the Spring Boot 4.1.3 reference docs and get answers **with citations**.
 

@@ -1,5 +1,7 @@
 # Spring Boot Docs Assistant: Answers with Citations
 
+![Answer with citations](docs/screenshot.png)
+
 Ask questions about the Spring Boot 4.1.3 reference docs and get answers **with citations**.
 
 This is a RAG (Retrieval-Augmented Generation) app: it first finds the relevant parts of the docs, then asks an LLM to answer using those parts.

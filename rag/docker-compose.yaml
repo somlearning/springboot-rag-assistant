@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: springdocs_rag
       POSTGRES_USER: rag
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-rag}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     ports:
       - "5433:5432"          # host 5433 -> container 5432, so it can't clash with a local Postgres on 5432
     volumes:

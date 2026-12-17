@@ -29,7 +29,7 @@ public class RateLimitConfig implements WebMvcConfigurer, HandlerInterceptor {
     private int dayCount;
 
     public RateLimitConfig(@Value("${rag.rate-limit.per-minute:5}") int perMinute,
-                           @Value("${rag.rate-limit.per-day:20}") int perDay) {
+                           @Value("${rag.rate-limit.per-day:10}") int perDay) {
         this.perMinute = perMinute;
         this.perDay = perDay;
     }

@@ -11,6 +11,15 @@ spring:
 logging:
   level:
     org.springframework.web: INFO
+# Health check: GET /actuator/health
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health      # expose nothing else
+  endpoint:
+    health:
+      show-details: never    # public callers see only UP / DOWN
 rag:
   eval:
     enabled: false #defalut to false

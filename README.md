@@ -1,85 +1,140 @@
-# Spring Boot Docs Assistant
+# springdocs-rag
 
-**Ask a question about Spring Boot and get an answer grounded in the official documentation, with links to the exact sections it came from.**
+Ask questions about the Spring Boot 4.1.3 reference docs and get answers **with citations**.
 
-A retrieval-augmented generation (RAG) application built end to end in **Java 21, Spring Boot 4, PostgreSQL/pgvector and React**: from parsing the raw documentation source to a web UI with cited answers.
-
-![Screenshot of the Spring Boot Docs Assistant](rag/docs/screenshot.png)
-
----
-
-## Why this project
-
-General-purpose AI assistants often answer Spring Boot questions with outdated or mixed-version advice: a property from 2.x in a 4.x project, or configuration that was renamed long ago. This assistant answers **only** from one pinned version of the official docs (4.1.3), **cites its sources**, and says so when the docs don't cover a question instead of guessing.
-
-## What it does
-
-- **Grounded answers:** the LLM may use only the retrieved documentation excerpts, never its general knowledge.
-- **Citations:** every claim is marked `[1]`, `[2]`, linking to the exact section on docs.spring.io.
-- **Honest "I don't know":** out-of-scope or made-up questions (e.g. a non-existent property) get a refusal, not an invented answer.
-- **Pluggable LLMs:** Cohere, Claude, or a local model via Ollama, switched with one configuration line.
-
-## How it works
+This is a RAG (Retrieval-Augmented Generation) app: it first finds the relevant parts of the docs, then asks an LLM to answer using those parts.
 
 ## Architecture
 
-![RAG architecture: offline ingestion into pgvector and cited answers at question time](rag/docs/architecture.png)
+```
+Indexing (offline)
+  Spring Boot docs -> ingestion (parse, chunk) -> embedding (Cohere) -> store (PostgreSQL + pgvector)
 
-## Engineering highlights
-
-- **Structure-aware ingestion, not PDF scraping.** The pipeline parses the documentation's AsciiDoc source into a section tree, resolves cross-references with a two-pass anchor index, and pulls in the real Java examples behind `include-code` directives (314 of 316 resolved). A self-check scans every chunk for leftover markup.
-- **Chunking that respects the content.** Splits only between blocks, never inside a code sample; keeps notes and warnings with the paragraph they qualify; prefixes each chunk with its breadcrumb (`Spring Boot 4.1 > How-to > Data Access > …`) before embedding.
-- **Incremental, failure-tolerant indexing.** Each chunk is fingerprinted (SHA-256); re-runs embed only what changed. Batches are saved as they complete and throttled to the provider's per-minute token limits, so an interrupted run resumes where it stopped.
-- **Provider-independent generation.** One `LlmClient` interface, three implementations, a shared retry policy, and handling of provider quirks (reasoning "thinking" blocks, Ollama's silent context truncation).
-- **Database schema as code.** Flyway migrations create the vector column, an HNSW index for semantic search, and a generated full-text column (ready for hybrid search).
-
-## Tech stack
-
-| Area | Technology |
-|---|---|
-| Backend | Java 21, Spring Boot 4.1 (Spring MVC, JdbcClient, RestClient), Flyway |
-| Data | PostgreSQL 18 + pgvector (HNSW index), Docker Compose |
-| AI | Cohere Embed 5 (embeddings), Cohere Command A+ / Claude / Ollama (answers) |
-| Ingestion | AsciidoctorJ, custom cleaning and chunking pipeline |
-| Frontend | React 19 + TypeScript, Vite, react-markdown |
-| Testing | JUnit 5, AssertJ; 50-question retrieval evaluation set |
-
-## By the numbers
-
-| | |
-|---|---|
-| Documentation pages ingested | 117 (`reference` + `how-to` modules) |
-| Sections / page intros extracted | 790 / 77 |
-| Chunks embedded and stored | 984 |
-| Code examples resolved from source | 314 of 316 |
-
-## Roadmap
-
-- [x] Ingestion pipeline: parse, clean, chunk
-- [x] Embeddings + pgvector storage with incremental re-indexing
-- [x] Grounded answers with citations; pluggable LLM providers
-- [x] React UI
-- [ ] Retrieval evaluation: baseline hit@k / MRR on 50 questions *(evaluation set ready)*
-- [ ] Hybrid search (full-text + vector, Reciprocal Rank Fusion), measured against the baseline
-- [ ] Streaming answers (Server-Sent Events)
-- [ ] Deployment: single container, rate limiting, health checks
-
-## Run it locally
-
-```bash
-docker compose up -d                       # PostgreSQL + pgvector
-cp .env.example .env                       # add your COHERE_API_KEY
-./mvnw spring-boot:run                     # API on :8080
-cd frontend && npm install && npm run dev  # UI on :5173
+Asking (online)
+  React UI -> rate limit -> retrieval (vector search) -> generation (LLM) -> answer + citations
 ```
 
-First-time setup (cloning the docs source, running ingestion) and every configuration option are covered in **[the technical documentation](docs/TECHNICAL.md)**.
+| Package (`com.springdocs.rag.*`) | Job |
+|---|---|
+| `ingestion` | Read the docs and split them into chunks (1029 chunks) |
+| `embedding` | Turn text into vectors with Cohere |
+| `store` | Save and query vectors in pgvector |
+| `retrieval` | `GET /api/search`: find the closest chunks |
+| `generation` | `POST /api/ask`: answer from those chunks. Providers: `cohere` (default), `claude`, `ollama` |
+| `eval` | Measure retrieval quality |
+| `web` | Rate limiting |
 
-## Learn more
+**Stack:** Java 21, Spring Boot 4.1.3 (Maven), PostgreSQL 18 + pgvector, Flyway, React 19 + TypeScript (Vite).
 
-- **[docs/TECHNICAL.md](docs/TECHNICAL.md):** architecture, pipeline details, configuration, API, troubleshooting
-- **[DEVLOG.md](DEVLOG.md):** decisions, problems encountered and how they were solved
+## How to run
 
-## License
+### You need
+- JDK 21
+- Docker Desktop
+- A Cohere API key (needed for embeddings, whichever LLM you choose)
+- The Spring Boot 4.1.3 source (for loading the docs)
 
-Source code: MIT. The Spring Boot documentation is © its authors under the Apache License 2.0 and is not redistributed in this repository.
+### 1. Create `.env` in the project root
+
+```properties
+DB_USERNAME=rag
+DB_PASSWORD=rag
+COHERE_API_KEY=your-key
+ANTHROPIC_API_KEY=your-key
+# the folder that CONTAINS spring-boot-docs
+DOCS_SOURCE_PATH=/path/to/folder
+```
+
+`ANTHROPIC_API_KEY` is used only by the `claude` provider. `rag` / `rag` is for local development only. Never commit `.env`.
+
+### 2. Start the database
+
+```bash
+docker compose up -d
+```
+
+PostgreSQL 18 with pgvector 0.8.6 on port `5433`. Flyway creates the tables when the app starts.
+
+### 3. Build
+
+```bash
+./mvnw clean package
+```
+
+Maven also builds the React UI (folder `ragUI`) into the jar.
+
+### 4. Load the docs (first time only)
+
+```bash
+java -jar target/*.jar --rag.ingestion.enabled=true
+```
+
+This uses your Cohere quota. Stop the app when loading finishes.
+
+### 5. Run
+
+```bash
+java -jar target/*.jar
+```
+
+- UI: http://localhost:8080
+- Health: http://localhost:8080/actuator/health (shows only UP or DOWN)
+
+## Configuration
+
+Set in `application.yaml`.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `rag.llm.provider` | `cohere` | `cohere`, `claude` or `ollama` |
+| `rag.retrieval.top-k` | `6` | Chunks returned by retrieval |
+| `rag.chunking.max-tokens` | `500` | Maximum chunk size |
+| `rag.chunking.overlap-max-tokens` | `120` | Maximum overlap between chunks |
+
+| Use | Model |
+|---|---|
+| Embed documents | `embed-v5.0-pro` (1024 dimensions) |
+| Embed questions | `embed-v5.0-fast` |
+| Answer: `cohere` | `command-a-plus-05-2026` |
+| Answer: `claude` | `claude-sonnet-5-5` |
+| Answer: `ollama` | `qwen3:8b` |
+
+## Evaluation
+
+Retrieval only. These numbers do not measure the quality of the generated answer.
+
+| Metric | Score | Meaning |
+|---|---|---|
+| hit@1 | 0.844 | The top result was correct |
+| hit@3 | 1.000 | A correct result was in the top 3 |
+| MRR | 0.915 | Average of 1 / rank of the first correct result |
+
+Run it with `--rag.eval.enabled=true` (off by default).
+
+TODO: number of eval questions.
+
+## Design trade-offs
+
+| Choice | Why | Cost |
+|---|---|---|
+| pgvector instead of a separate vector database | One database for vectors and app data; simple to run | May need index tuning or another store at much larger scale |
+| Per-IP limit (5/min) in memory, fixed window | Simple, no extra infrastructure | Resets on restart, not shared between instances, allows a short burst at the window edge |
+| Global limit (10/day) in PostgreSQL (`api_usage`, atomic upsert) | Survives restarts and is safe with concurrent requests | One database write per counted request; one user can use up the whole day |
+| Client IP from `CF-Connecting-IP` | Gives the real visitor IP behind Cloudflare | Can be faked if the app is reachable without Cloudflare |
+| Switchable LLM provider | Compare models and avoid lock-in | More code paths to test |
+
+Logs mask client IP addresses.
+
+## Deployment
+
+Runs on demand at $0: a local Mac plus a Cloudflare Quick Tunnel. The public URL changes each time the tunnel starts.
+
+## Limitations
+
+- Covers only the `how-to` and `reference` modules of the Spring Boot 4.1.3 docs.
+- Uses a Cohere trial key (1,000 calls/month).
+
+## Next
+
+- UI polish
+- Java MCP server

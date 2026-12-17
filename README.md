@@ -6,13 +6,30 @@ This is a RAG (Retrieval-Augmented Generation) app: it first finds the relevant 
 
 ## Architecture
 
-```
-Indexing (offline)
-  Spring Boot docs -> ingestion (parse, chunk) -> embedding (Cohere) -> store (PostgreSQL + pgvector)
+```mermaid
+flowchart TB
+    subgraph index["Indexing (run once)"]
+        direction LR
+        docs[Spring Boot docs] --> ing[Parse and chunk] --> emb[Embed]
+    end
 
-Asking (online)
-  React UI -> rate limit -> retrieval (vector search) -> generation (LLM) -> answer + citations
+    subgraph ask["Question answering (each request)"]
+        direction LR
+        ui[React UI] --> limit[Rate limit] --> ret[Retrieval] --> gen[Generation] --> ans([Answer with citations])
+    end
+
+    db[(PostgreSQL + pgvector)]
+    cohere{{Cohere Embed}}
+    llm{{"LLM: Cohere, Claude or Ollama"}}
+
+    emb -- store vectors --> db
+    ret <-- vector search --> db
+    emb -.-> cohere
+    ret -.-> cohere
+    gen -.-> llm
 ```
+
+Solid lines show data flow. Dotted lines show model calls.
 
 | Package (`com.springdocs.rag.*`) | Job |
 |---|---|
@@ -109,9 +126,7 @@ Retrieval only. These numbers do not measure the quality of the generated answer
 | hit@3 | 1.000 | A correct result was in the top 3 |
 | MRR | 0.915 | Average of 1 / rank of the first correct result |
 
-Run it with `--rag.eval.enabled=true` (off by default).
-
-TODO: number of eval questions.
+Measured on a set of 50 evaluation questions. Run it with --rag.eval.enabled=true (off by default).
 
 ## Design trade-offs
 

@@ -19,6 +19,16 @@ export interface AskResponse {
   latencyMs: number
 }
 
+/** An error from the API that keeps the HTTP status, so the UI can treat 429 differently. */
+export class ApiError extends Error {
+  status?: number
+  constructor(message: string, status?: number) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
 /** POST /api/ask. Throws an Error with a readable message on failure. */
 export async function ask(question: string, signal?: AbortSignal): Promise<AskResponse> {
   let response: Response
@@ -49,6 +59,12 @@ export async function ask(question: string, signal?: AbortSignal): Promise<AskRe
     }
     if (response.status === 404) {
       throw new Error('404: /api/ask was not found. Is the latest version of the app running on port 8080?')
+    }
+    if (response.status === 429) {
+      // Rate limit: 5 per minute per IP, 10 per day overall (see RateLimitConfig)
+      const seconds = Number(response.headers.get('Retry-After'))
+      const when = seconds > 0 ? `Try again in about ${Math.ceil(seconds)} s.` : 'Please try again later.'
+      throw new ApiError(`${detail || 'Rate limit reached.'} ${when}`, 429)
     }
     throw new Error(`${response.status} ${response.statusText}${detail ? `: ${detail}` : ''}`)
   }

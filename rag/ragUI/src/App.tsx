@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { ask, type AskResponse } from './api'
+import { ApiError, ask, type AskResponse } from './api'
 import { linkCitations } from './citations'
+
+// Paste your repository URL here to show a GitHub link in the footer
+const GITHUB_URL = ''
 
 const EXAMPLES = [
   'How do I configure a custom DataSource?',
@@ -14,10 +17,16 @@ const EXAMPLES = [
 export default function App() {
   const [question, setQuestion] = useState('')
   const [result, setResult] = useState<AskResponse | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ message: string; rateLimited: boolean } | null>(null)
   const [loading, setLoading] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const abortRef = useRef<AbortController | null>(null)
+  const resultRef = useRef<HTMLElement>(null)
+
+  // Bring the answer into view (helps on phones, where the form fills the screen)
+  useEffect(() => {
+    if (result) resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [result])
 
   // Elapsed-time counter while waiting: answers take a few seconds, and a moving number reassures
   useEffect(() => {
@@ -42,7 +51,10 @@ export default function App() {
       setResult(await ask(q, controller.signal))
     } catch (e) {
       if (!(e instanceof DOMException && e.name === 'AbortError')) {
-        setError(e instanceof Error ? e.message : String(e))
+        setError({
+          message: e instanceof Error ? e.message : String(e),
+          rateLimited: e instanceof ApiError && e.status === 429,
+        })
       }
     } finally {
       setLoading(false)
@@ -62,6 +74,7 @@ export default function App() {
       <header>
         <h1>Spring Boot Docs Assistant</h1>
         <p className="subtitle">Answers grounded in the Spring Boot 4.1 reference documentation, with links to the exact sections.</p>
+        <p className="demo-note">Demo limits: 5 questions per minute and 10 per day.</p>
       </header>
 
       <form
@@ -122,13 +135,13 @@ export default function App() {
       )}
 
       {error && (
-        <div className="error" role="alert">
-          <strong>Something went wrong.</strong> {error}
+        <div className={error.rateLimited ? 'error warning' : 'error'} role="alert">
+          <strong>{error.rateLimited ? 'Slow down.' : 'Something went wrong.'}</strong> {error.message}
         </div>
       )}
 
       {result && (
-        <main className="result">
+        <main className="result" ref={resultRef}>
           <section className="answer">
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
@@ -156,7 +169,7 @@ export default function App() {
                     {s.breadcrumb}
                   </a>
                   <span className="score" title="Cosine similarity between the question and this section">
-                    {s.score.toFixed(2)}
+                    match {s.score.toFixed(2)}
                   </span>
                   {!s.cited && <span className="tag">retrieved, not cited</span>}
                 </li>
@@ -170,6 +183,18 @@ export default function App() {
           </footer>
         </main>
       )}
+
+      <footer className="site-footer">
+        Unofficial project, not affiliated with the Spring team.
+        {GITHUB_URL && (
+          <>
+            {' '}
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer">
+              Source on GitHub
+            </a>
+          </>
+        )}
+      </footer>
     </div>
   )
 }

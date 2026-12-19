@@ -107,9 +107,47 @@ public class RateLimitConfig implements WebMvcConfigurer, HandlerInterceptor {
      * Hides the last part of the IP (privacy). Also removes unexpected characters,
      * because a header can be faked to write fake log lines.
      */
+//    private static String mask(String ip) {
+//        String safe = ip.replaceAll("[^0-9a-fA-F.:]", "");
+//        int cut = Math.max(safe.lastIndexOf('.'), safe.lastIndexOf(':'));
+//        return cut < 0 ? "unknown" : safe.substring(0, cut + 1) + "x";
+//    }
+    /**
+     * enhanced mask method -
+     * null now returns unknown instead of crashing.
+     * A zone suffix like %en0 is dropped first.
+     * Junk input never leaks through.*/
     private static String mask(String ip) {
-        String safe = ip.replaceAll("[^0-9a-fA-F.:]", "");
-        int cut = Math.max(safe.lastIndexOf('.'), safe.lastIndexOf(':'));
-        return cut < 0 ? "unknown" : safe.substring(0, cut + 1) + "x";
+        if (ip == null) {
+            return "unknown";
+        }
+        String s = ip.trim();
+        int zone = s.indexOf('%');            // drop IPv6 zone like %en0
+        if (zone >= 0) {
+            s = s.substring(0, zone);
+        }
+        s = s.replaceAll("[^0-9a-fA-F.:]", "");
+        if (s.isEmpty()) {
+            return "unknown";
+        }
+        if (s.contains(".")) {                 // IPv4, or IPv4-mapped IPv6 (::ffff:1.2.3.4)
+            String v4 = s.substring(s.lastIndexOf(':') + 1);
+            String[] p = v4.split("\\.");
+            return p.length == 4 ? p[0] + "." + p[1] + ".x.x" : "unknown";
+        }
+        if (!s.contains(":")) {
+            return "unknown";
+        }
+        int dbl = s.indexOf("::");             // IPv6: keep at most the first 3 groups
+        String head = dbl >= 0 ? s.substring(0, dbl) : s;
+        StringBuilder out = new StringBuilder();
+        int kept = 0;
+        for (String g : head.split(":")) {
+            if (!g.isEmpty() && kept < 3) {
+                out.append(g).append(':');
+                kept++;
+            }
+        }
+        return out + "x";
     }
 }

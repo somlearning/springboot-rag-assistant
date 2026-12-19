@@ -8,6 +8,8 @@
   --accent-soft: #e8f2ea;
   --error-bg: #fdecec;
   --error-text: #8a1c1c;
+  --warn-bg: #fff4e0;
+  --warn-text: #7a4b00;
   --code-bg: #f1f3f6;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
@@ -26,6 +28,8 @@
     --accent-soft: #1f3324;
     --error-bg: #3a1d1d;
     --error-text: #ffb4b4;
+    --warn-bg: #3a2d12;
+    --warn-text: #ffd699;
     --code-bg: #252a32;
   }
 }
@@ -36,7 +40,8 @@ body { margin: 0; }
 .page { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
 
 header h1 { margin: 0; font-size: 1.6rem; }
-.subtitle { margin: 6px 0 24px; color: var(--muted); }
+.subtitle { margin: 6px 0 8px; color: var(--muted); }
+.demo-note { margin: 0 0 24px; font-size: 0.85rem; color: var(--muted); }
 
 .ask-form {
   background: var(--card);
@@ -54,11 +59,13 @@ header h1 { margin: 0; font-size: 1.6rem; }
   color: inherit;
   outline: none;
 }
+.ask-form:focus-within { border-color: var(--accent); }
 .form-row { display: flex; gap: 12px; align-items: flex-end; justify-content: space-between; margin-top: 8px; }
 .examples { display: flex; flex-wrap: wrap; gap: 6px; }
 
 button { font: inherit; cursor: pointer; border-radius: 8px; }
 button:disabled { cursor: not-allowed; opacity: 0.5; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .primary { background: var(--accent); color: var(--card); border: none; padding: 8px 20px; font-weight: 600; }
 .secondary { background: transparent; color: var(--text); border: 1px solid var(--border); padding: 8px 16px; }
 .chip {
@@ -81,7 +88,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 .error { margin: 20px 0; padding: 12px 16px; background: var(--error-bg); color: var(--error-text); border-radius: 10px; }
 
-.result { margin-top: 24px; }
+.error.warning { background: var(--warn-bg); color: var(--warn-text); }
+
+.result { margin-top: 24px; scroll-margin-top: 16px; }
 .answer {
   background: var(--card);
   border: 1px solid var(--border);
@@ -93,6 +102,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .answer code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: 0.9em; }
 .answer pre { background: var(--code-bg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; tab-size: 4; }
 .answer pre code { background: none; padding: 0; }
+.answer table { border-collapse: collapse; display: block; overflow-x: auto; }
+.answer th, .answer td { border: 1px solid var(--border); padding: 6px 10px; }
 
 .sources h2 { font-size: 1rem; margin: 28px 0 8px; }
 .sources ol { list-style: none; padding: 0; margin: 0; }
@@ -109,3 +120,15 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .muted { color: var(--muted); }
 
 .meta { margin-top: 16px; color: var(--muted); font-size: 0.85rem; }
+
+.site-footer { margin-top: 48px; color: var(--muted); font-size: 0.8rem; text-align: center; }
+.site-footer a { color: var(--accent); }
+
+/* Phones: stack the form row, use full-width buttons, less padding */
+@media (max-width: 600px) {
+  .page { padding: 24px 14px 60px; }
+  header h1 { font-size: 1.35rem; }
+  .form-row { flex-direction: column; align-items: stretch; }
+  .primary, .secondary { width: 100%; padding: 10px 16px; }
+  .answer { padding: 2px 16px; }
+}

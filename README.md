@@ -1,10 +1,20 @@
 # Spring Boot Docs Assistant: Answers with Citations
 
-![Answer with citations](docs/screenshot.png)
-
 Ask questions about the Spring Boot 4.1.3 reference docs and get answers **with citations**.
 
 This is a RAG (Retrieval-Augmented Generation) app: it first finds the relevant parts of the docs, then asks an LLM to answer using those parts.
+
+![Answer with citations](docs/screenshot.png)
+
+## Features
+
+- **Answers with citations:** numbered markers like [1] in the answer link to the exact docs section.
+- **Source list:** shows which retrieved sections the answer actually cited, and which it did not, with a similarity score for each.
+- **Transparent runs:** every answer shows the provider, model, latency and token counts.
+- **Switchable LLM:** `cohere` (default), `claude` or `ollama`, set in one config line.
+- **Retrieval evaluation:** hit@k and MRR on a set of test questions (see **Evaluation**).
+- **Abuse protection:** per-IP and daily request limits (see **Design trade-offs**).
+- **UI:** React + TypeScript, example questions, loading timer with cancel, light and dark mode, works on phones.
 
 ## Architecture
 
@@ -128,7 +138,7 @@ Retrieval only. These numbers do not measure the quality of the generated answer
 | hit@3 | 1.000 | A correct result was in the top 3 |
 | MRR | 0.915 | Average of 1 / rank of the first correct result |
 
-Measured on a set of 50 evaluation questions. Run it with --rag.eval.enabled=true (off by default).
+Measured on a set of 50 evaluation questions. Run it with `--rag.eval.enabled=true` (off by default).
 
 ## Design trade-offs
 
@@ -142,16 +152,20 @@ Measured on a set of 50 evaluation questions. Run it with --rag.eval.enabled=tru
 
 Logs mask client IP addresses.
 
-## Deployment
+## Live demo
 
-Runs on demand at $0: a local Mac plus a Cloudflare Quick Tunnel. The public URL changes each time the tunnel starts.
+There is no always-on public site. The app uses a free Cohere trial key, and Cohere does not allow trial keys for production use. So the demo is **available on request**: I start the app on my own machine and share a temporary link (Cloudflare Quick Tunnel) with you.
+
+To see it without a live link, use the screenshots and run the app yourself (see **How to run**).
+
+For a public deployment you need a Cohere production key. Then a host such as Render with Neon would work, and no code change would be needed.
 
 ## Limitations
 
 - Covers only the `how-to` and `reference` modules of the Spring Boot 4.1.3 docs.
-- Uses a Cohere trial key (1,000 calls/month).
+- Uses a Cohere trial key (1,000 calls/month), so it is not offered as an always-on public service.
 
 ## Next
 
-- UI polish
+- Answer-quality evaluation (LLM judge: is the answer faithful to its sources?)
 - Java MCP server

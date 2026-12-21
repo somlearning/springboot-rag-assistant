@@ -59,32 +59,53 @@ Solid lines show data flow. Dotted lines show model calls.
 
 ### You need
 - JDK 21
+- Git
 - Docker Desktop
 - A Cohere API key (needed for embeddings, whichever LLM you choose)
-- The Spring Boot 4.1.3 source (for loading the docs)
 
-### 1. Create `.env` in the project root
+### 1. Get the Spring Boot docs
+
+The app reads the `.adoc` files from the Spring Boot source. Clone it **inside the project**, in a folder called `documentation/`:
+
+```bash
+mkdir documentation
+cd documentation
+git clone --depth 1 --branch v4.1.3 https://github.com/spring-projects/spring-boot.git
+cd ..
+```
+
+`documentation/` is in `.gitignore`, so it is not committed. Check that this folder exists:
+
+```
+documentation/spring-boot/documentation/spring-boot-docs/src/docs/antora/modules
+```
+
+### 2. Create `.env` in the project root
+
+The project root is the folder that contains `pom.xml`.
 
 ```properties
 DB_USERNAME=rag
 DB_PASSWORD=rag
 COHERE_API_KEY=your-key
 ANTHROPIC_API_KEY=your-key
-# the folder that CONTAINS spring-boot-docs
-DOCS_SOURCE_PATH=/path/to/folder
+# absolute path to the folder that CONTAINS spring-boot-docs
+DOCS_SOURCE_PATH=/full/path/to/project/documentation/spring-boot/documentation
 ```
 
-`ANTHROPIC_API_KEY` is used only by the `claude` provider. `rag` / `rag` is for local development only. Never commit `.env`.
+- One `KEY=value` per line. No quotes, no spaces around `=`, no `export`.
+- `ANTHROPIC_API_KEY` is used only by the `claude` provider.
+- `rag` / `rag` is for local development only. Never commit `.env`.
 
-### 2. Start the database
+### 3. Start the database
 
 ```bash
 docker compose up -d
 ```
 
-PostgreSQL 18 with pgvector 0.8.6 on port `5433`. Flyway creates the tables when the app starts.
+PostgreSQL 18 with pgvector 0.8.6 on port `5433`. Compose reads `DB_PASSWORD` from `.env` and stops if it is missing. Flyway creates the tables when the app starts.
 
-### 3. Build
+### 4. Build
 
 ```bash
 ./mvnw clean package
@@ -92,15 +113,23 @@ PostgreSQL 18 with pgvector 0.8.6 on port `5433`. Flyway creates the tables when
 
 Maven also builds the React UI (folder `ragUI`) into the jar.
 
-### 4. Load the docs (first time only)
+### 5. Load the docs (first time only)
+
+Start the app **from the project root** (that is where `.env` is read) with ingestion turned on:
 
 ```bash
 java -jar target/*.jar --rag.ingestion.enabled=true
 ```
 
-This uses your Cohere quota. Stop the app when loading finishes.
+It parses the docs, splits them into chunks, embeds them with Cohere and stores them. This uses part of your Cohere quota, so run it once. Stop the app with Ctrl+C when it finishes.
 
-### 5. Run
+Check the result: list the tables, then count the rows in the chunks table. Expect **1029**.
+
+```bash
+docker compose exec postgres psql -U rag -d springdocs_rag -c "\dt"
+```
+
+### 6. Run
 
 ```bash
 java -jar target/*.jar
@@ -108,6 +137,21 @@ java -jar target/*.jar
 
 - UI: http://localhost:8080
 - Health: http://localhost:8080/actuator/health (shows only UP or DOWN)
+
+### Running from IntelliJ
+
+Open **Run → Edit Configurations** and set **Working directory** to the project root. Then `.env` is found without any environment variables.
+
+### Troubleshooting
+
+| Problem | Cause and fix |
+|---|---|
+| `Error creating bean with name 'cohereEmbeddingClient'` | `COHERE_API_KEY` was not found. Put `.env` in the project root and start the app from there. Look for `Could not resolve placeholder` in the last `Caused by` line. |
+| App starts but loads no docs | `DOCS_SOURCE_PATH` is wrong. It must contain `spring-boot-docs/src/docs/antora/modules`. |
+| `docker compose` says `DB_PASSWORD` is required | `.env` is missing or has no `DB_PASSWORD`. |
+| `password authentication failed` | The database volume was created with another password. `docker compose down -v` deletes the data, then start again from step 3. |
+| `Connection refused` on port 5433 | The database is not running. Run `docker compose up -d`. |
+| `./mvnw: Permission denied` | Run `chmod +x mvnw`. |
 
 ## Configuration
 
@@ -155,6 +199,10 @@ Logs mask client IP addresses.
 ## Live demo
 
 There is no always-on public site. The app uses a free Cohere trial key, and Cohere does not allow trial keys for production use. So the demo is **available on request**
+
+To see it without a live link, use the screenshots and run the app yourself (see **How to run**).
+
+For a public deployment you need a Cohere production key. 
 
 ## Limitations
 

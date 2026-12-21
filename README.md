@@ -154,11 +154,7 @@ Logs mask client IP addresses.
 
 ## Live demo
 
-There is no always-on public site. The app uses a free Cohere trial key, and Cohere does not allow trial keys for production use. So the demo is **available on request**: I start the app on my own machine and share a temporary link (Cloudflare Quick Tunnel) with you.
-
-To see it without a live link, use the screenshots and run the app yourself (see **How to run**).
-
-For a public deployment you need a Cohere production key. Then a host such as Render with Neon would work, and no code change would be needed.
+There is no always-on public site. The app uses a free Cohere trial key, and Cohere does not allow trial keys for production use. So the demo is **available on request**
 
 ## Limitations
 

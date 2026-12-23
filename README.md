@@ -72,7 +72,7 @@ java -jar target/*.jar                                 # run, then open http://l
 
 Start the app from the project root, because that is where `.env` is read.
 
-Full steps, the `.env` file, IntelliJ setup, troubleshooting and the configuration table are in **[rag/docs/SETUP.md](docs/SETUP.md)**.
+Full steps, the `.env` file, IntelliJ setup, troubleshooting and the configuration table are in **[SETUP.md](rag/docs/SETUP.md)**.
 
 ## Evaluation
 
@@ -93,7 +93,7 @@ The plain model gets the idea but often uses details from older Spring versions 
 
 Weak spots: exact-lookup questions can fail (one answer said the docs do not cover `spring.main.web-application-type`, although they do), and in 8 of 45 answers the model added a detail that was not in its sources.
 
-Run it with `--rag.eval.quality.enabled=true` (about 17 minutes and $1 of Claude credit). Method, the comparison on 39 questions, and the commands are in **[rag/docs/EVALUATION.md](docs/EVALUATION.md)**. The design is in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
+Run it with `--rag.eval.quality.enabled=true` (about 17 minutes and $1 of Claude credit). Method, the comparison on 39 questions, and the commands are in **[EVALUATION.md](rag/docs/EVALUATION.md)**. The design is in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
 ## Design trade-offs
 

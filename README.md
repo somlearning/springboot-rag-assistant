@@ -2,6 +2,8 @@
 
 Ask questions about the Spring Boot 4.1.3 reference docs and get answers **with citations**.
 
+**Evaluated, not just built:** retrieval finds the right docs page first try 84% of the time (hit@1 0.84, MRR 0.92), and an LLM judge scores its answers 4.0 out of 5, against 2.2 for the same model without retrieval. See **Evaluation**.
+
 This is a RAG (Retrieval-Augmented Generation) app: it first finds the relevant parts of the docs, then asks an LLM to answer using those parts.
 
 ![Answer with citations](rag/docs/screenshot.png)
@@ -12,7 +14,7 @@ This is a RAG (Retrieval-Augmented Generation) app: it first finds the relevant 
 - **Source list:** shows which retrieved sections the answer actually cited, and which it did not, with a similarity score for each.
 - **Transparent runs:** every answer shows the provider, model, latency and token counts.
 - **Switchable LLM:** `cohere` (default), `claude` or `ollama`, set in one config line.
-- **Retrieval evaluation:** hit@k and MRR on a set of test questions (see **Evaluation**).
+- **Evaluation:** retrieval metrics (hit@k, MRR) and an LLM-judged answer-quality score, on 50 test questions (see **Evaluation**).
 - **Abuse protection:** per-IP and daily request limits (see **Design trade-offs**).
 - **UI:** React + TypeScript, example questions, loading timer with cancel, light and dark mode, works on phones.
 

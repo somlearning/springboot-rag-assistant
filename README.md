@@ -130,4 +130,4 @@ For a public deployment you need a Cohere production key. Then a host such as Re
 
 ## Disclaimer
 
-Independent personal project, not affiliated with or endorsed by the Spring project or Broadcom. "Spring" and "Spring Boot" are trademarks of their owners.
+Independent personal project, not affiliated with or endorsed by the Spring project or Broadcom. "Spring" and "Spring Boot" are trademarks of their owners.Spring Boot documentation is © its authors, Apache License 2.0.

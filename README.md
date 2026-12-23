@@ -127,3 +127,7 @@ For a public deployment you need a Cohere production key. Then a host such as Re
 
 - Fix the weak spots the evaluation found (exact-lookup misses, details added beyond the sources)
 - Java MCP server
+
+## Disclaimer
+
+Independent personal project, not affiliated with or endorsed by the Spring project or Broadcom. "Spring" and "Spring Boot" are trademarks of their owners.

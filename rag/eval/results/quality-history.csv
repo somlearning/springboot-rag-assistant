@@ -1,0 +1,3 @@
+timestamp,label,generator,judge,covered,not_covered,rag_correct_avg,plain_correct_avg,rag_correct_4plus,plain_correct_4plus,faithful_avg,cited_expected,abstain_rate,unscored,cost_usd
+2026-12-22T21:50:52.178935Z,pilot,cohere/command-a-plus-05-2026,claude-sonnet-5-5,3,0,4.000,3.333,1.000,0.333,4.000,0.667,,0,0.073
+2026-12-23T02:58:12.618236Z,full,cohere/command-a-plus-05-2026,claude-sonnet-5-5,45,5,4.044,2.156,0.844,0.067,4.267,1.000,1.000,0,1.013

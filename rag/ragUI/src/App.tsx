@@ -4,7 +4,6 @@ import remarkGfm from 'remark-gfm'
 import { ApiError, ask, type AskResponse } from './api'
 import { linkCitations } from './citations'
 
-// Paste your repository URL here to show a GitHub link in the footer
 const GITHUB_URL = ''
 
 const EXAMPLES = [
